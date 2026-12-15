@@ -5,5 +5,5 @@ export function getProductionBaseUrl(): string {
     }
 
     const withProtocol = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-    return withProtocol.replace(/\/+$/, "");
+    return new URL(withProtocol).toString().replace(/\/+$/, "");
 }

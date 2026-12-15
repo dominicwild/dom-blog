@@ -4,4 +4,5 @@ export type ClientHookHarnessState = {
   effectCallbacks: (() => void)[];
 };
 
-export function installConfirmPageHarness(targetFileSuffix: string): ClientHookHarnessState;
+export function installClientPageHarness(targetFileSuffix: string): ClientHookHarnessState;
+export function waitForSettledState(hookState: ClientHookHarnessState, deadlineMs?: number): Promise<void>;

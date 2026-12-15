@@ -97,6 +97,15 @@ describe("email link generation", () => {
           show: true,
           folder: "external-cover",
         },
+        {
+          title: "Protocol-Relative Cover",
+          description: "Summary",
+          tags: ["AI"],
+          image: "//cdn.example.com/relative-cover.webp",
+          date: new Date("2026-01-03"),
+          show: true,
+          folder: "protocol-relative-cover",
+        },
       ],
       unsubscribeUrl
     );
@@ -105,11 +114,27 @@ describe("email link generation", () => {
     assert.deepEqual(imgSrcs, [
       "https://blog.dominicwild.com/articles/boring-reality-of-ai/cover.webp",
       "https://cdn.example.com/cover.webp",
+      "https://cdn.example.com/relative-cover.webp",
     ]);
 
     const articleHrefs = [...articleHtml.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
     assert.ok(articleHrefs.every((href) => !href.startsWith("https://https://")));
     assert.ok(articleHrefs.includes("https://blog.dominicwild.com/blogs/boring-reality-of-ai"));
     assert.ok(articleHrefs.includes("https://blog.dominicwild.com"));
+  });
+
+  it("rejects missing or invalid VERCEL_PROJECT_PRODUCTION_URL without storing a pending email", async () => {
+    mockAws.reset();
+    const { getProductionBaseUrl } = await import("@/server/url");
+    const { submitEmail } = await import("@/server/dynamo");
+
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "   ";
+    assert.throws(() => getProductionBaseUrl(), /VERCEL_PROJECT_PRODUCTION_URL is not configured/);
+    await assert.rejects(() => submitEmail("charlie@example.com"), /VERCEL_PROJECT_PRODUCTION_URL/);
+    assert.equal(mockAws.state.items.size, 0);
+
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "https://";
+    assert.throws(() => getProductionBaseUrl(), TypeError);
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "blog.dominicwild.com";
   });
 });

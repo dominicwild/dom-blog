@@ -10,10 +10,7 @@ export function createNewArticleEmailTemplate(articles: (ArticleMetaData & { fol
 
     const articleCards = articles.map(article => {
         const articleUrl = `${baseUrl}/blogs/${article.folder}`;
-        let imageUrl = article.image ? `${article.image}` : '';
-        if (imageUrl.startsWith('/')) {
-            imageUrl = `${baseUrl}${imageUrl}`;
-        }
+        const imageUrl = article.image ? new URL(article.image, `${baseUrl}/`).toString() : '';
 
         const formattedDate = new Date(article.date).toLocaleDateString('en-US', {
             year: 'numeric',

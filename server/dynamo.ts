@@ -110,8 +110,8 @@ function hash(value: string) {
     return createHmac("sha256", process.env.HASH_KEY!).update(value).digest("hex");
 }
 
-function createEmailConfirmationLink(email: string, id: string) {
-    return `${getProductionBaseUrl()}/confirm?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
+function createEmailConfirmationLink(baseUrl: string, email: string, id: string) {
+    return `${baseUrl}/confirm?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
 }
 
 export async function createUnsubscribeLink(email: string, id: string) {
@@ -135,12 +135,13 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
         return {success: false, error: "Email already exists"};
     }
 
+    const baseUrl = getProductionBaseUrl();
     const createdNewRecord = !existingRecord;
     const recordId = existingRecord
         ? existingRecord.id
         : (await db.Email.put({emailHash}).go()).data.id;
 
-    const confirmationLink = createEmailConfirmationLink(email, recordId);
+    const confirmationLink = createEmailConfirmationLink(baseUrl, email, recordId);
     const unsubscribeLink = await createUnsubscribeLink(email, recordId);
 
     const emailResult = await sendEmail({

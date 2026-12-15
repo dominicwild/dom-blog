@@ -66,7 +66,7 @@ export async function sendEmail({
         return {success: true, messageId: response.MessageId};
     } catch (error) {
         console.error("Error sending email:", error);
-        const message = error instanceof Error ? error.message : "Failed to send email.";
+        const message = error instanceof Error && error.message ? error.message : "Failed to send email.";
         return {success: false, error: message};
     }
 }

@@ -1,6 +1,6 @@
 import { registerHooks } from "node:module";
 
-export function installConfirmPageHarness(targetFileSuffix) {
+export function installClientPageHarness(targetFileSuffix) {
   const hookState = {
     searchParams: new URLSearchParams(),
     stateValues: [],
@@ -59,4 +59,15 @@ export function installConfirmPageHarness(targetFileSuffix) {
 
   globalThis.__clientHookHarness = hookState;
   return hookState;
+}
+
+export async function waitForSettledState(hookState, deadlineMs = 3000) {
+  const start = Date.now();
+  while (Date.now() - start < deadlineMs) {
+    if (hookState.stateValues[0] !== "loading") {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`Timed out after ${deadlineMs}ms waiting for settled component state`);
 }

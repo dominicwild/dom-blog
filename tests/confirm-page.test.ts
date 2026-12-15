@@ -1,24 +1,18 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { installConfirmPageHarness, type ClientHookHarnessState } from "./helpers/clientHookHarness.mjs";
+import {
+  installClientPageHarness,
+  waitForSettledState,
+  type ClientHookHarnessState,
+} from "./helpers/clientHookHarness.mjs";
 import { setTestAwsEnv, startMockAwsServer, type MockAwsServer } from "./helpers/mockAws";
-
-async function waitForSettledState(hookState: ClientHookHarnessState, deadlineMs = 3000) {
-  const start = Date.now();
-  while (Date.now() - start < deadlineMs) {
-    if (hookState.stateValues[0] !== "loading") {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 describe("ConfirmPage verification state", () => {
   let mockAws: MockAwsServer;
   let hookState: ClientHookHarnessState;
 
   before(async () => {
-    hookState = installConfirmPageHarness("ConfirmPage.tsx");
+    hookState = installClientPageHarness("ConfirmPage.tsx");
     mockAws = await startMockAwsServer();
     setTestAwsEnv(mockAws.url);
   });
@@ -52,7 +46,8 @@ describe("ConfirmPage verification state", () => {
 
     assert.equal(hookState.stateValues[0], "error");
     assert.equal(hookState.stateValues[1], "Your email could not be verified.");
-    assert.equal(bobRecord.email, undefined);
+    const currentRecord = [...mockAws.state.items.values()][0];
+    assert.equal(currentRecord.email, undefined);
   });
 
   it("moves to success state and confirms the subscription when email matches", async () => {
