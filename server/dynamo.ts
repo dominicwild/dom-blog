@@ -208,6 +208,7 @@ export async function removeEmailSubscription(id: string, email: string): Promis
         return {success: false, error: "Could not find provided email address."};
     }
 
+    let deletedCount = 0;
     for (const record of data) {
         const isVerified = record.emailHash === emailHash;
 
@@ -215,7 +216,12 @@ export async function removeEmailSubscription(id: string, email: string): Promis
             await db.Email.delete({
                 emailHash: record.emailHash
             }).go();
+            deletedCount++;
         }
+    }
+
+    if (deletedCount === 0) {
+        return {success: false, error: "Your email could not be verified."};
     }
 
     return {success: true};
