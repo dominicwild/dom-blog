@@ -8,6 +8,7 @@
     "build": "next build --webpack",
     "build:production": "./scripts/build.sh",
     "start": "next start",
+    "test": "node --import ./tests/register.mjs --test --test-concurrency=4 tests/*.test.ts",
     "lint": "eslint .",
     "production:preview": "dotenv -- pulumi preview --stack production",
     "production:deploy": "dotenv -- pulumi up --stack production",
