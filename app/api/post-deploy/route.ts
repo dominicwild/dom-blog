@@ -65,15 +65,24 @@ async function sendNewArticleEmail() {
         return;
     }
 
-    const emails = await getAllEmails();
     const articleMetaData = await getMissingArticleMetaData(missingArticles);
+
+    if (articleMetaData.length === 0) {
+        console.log("No new visible articles have been published. Skipping sending emails.");
+        return;
+    }
+
+    const emails = await getAllEmails();
 
     if (emails.length === 0) {
         console.log("No users with confirmed emails to send emails to.")
         return;
     }
 
-    await ArticleList.put({id: ARTICLE_LIST_ID, articles: [...existingArticles, ...missingArticles]}).go()
+    const updatedArticles = Array.from(
+        new Set([...articles, ...articleMetaData.map(article => article.folder)])
+    );
+    await ArticleList.put({id: ARTICLE_LIST_ID, articles: updatedArticles}).go()
 
     for (let emailRecord of emails) {
         if (!emailRecord.email) {
