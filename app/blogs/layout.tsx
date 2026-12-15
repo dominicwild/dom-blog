@@ -1,8 +1,7 @@
 import {ReactNode} from "react";
 import Link from "next/link";
 import Image from "next/image";
-import {UnderlineLink} from "@/app/_components/UnderlineLink";
-import {ArrowLeft} from "lucide-react";
+import {BackToBlogsLink} from "@/app/blogs/_components/BackToBlogsLink";
 
 
 export default function RootLayout({children,}: Readonly<{
@@ -17,14 +16,7 @@ export default function RootLayout({children,}: Readonly<{
                         <Image src={"/blog-logo-cropped.png"} alt={"Blog Logo"} height={64} width={64}/>
                     </Link>
                     <div className="flex items-center justify-center gap-6">
-                        <UnderlineLink href="/blogs"
-                                       className="text-slate-400 hover:text-white transition-colors py-1"
-                        >
-                            <div className={"flex items-center"}>
-                                <ArrowLeft className={"mr-2"}/>
-                                Back to Blogs
-                            </div>
-                        </UnderlineLink>
+                        <BackToBlogsLink/>
                     </div>
                 </div>
             </nav>
