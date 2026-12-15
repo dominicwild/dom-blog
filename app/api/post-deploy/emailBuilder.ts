@@ -1,18 +1,15 @@
 import {ArticleMetaData} from "@/articles/getArticles";
+import {absoluteUrl, siteUrl} from "@/app/seo";
 
 export function createNewArticleEmailTemplate(articles: (ArticleMetaData & { folder: string })[],
                                               unsubscribeUrl: string
 ) {
-    const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
     const articleCount = articles.length;
     const pluralText = articleCount === 1 ? 'article' : 'articles';
 
     const articleCards = articles.map(article => {
-        const articleUrl = `${baseUrl}/blogs/${article.folder}`;
-        let imageUrl = article.image ? `${article.image}` : '';
-        if (imageUrl.charAt(0) === '/') {
-            imageUrl = `https://${baseUrl}${imageUrl}`;
-        }
+        const articleUrl = `${siteUrl}/blogs/${article.folder}`;
+        const imageUrl = article.image ? absoluteUrl(article.image) : '';
 
         const formattedDate = new Date(article.date).toLocaleDateString('en-US', {
             year: 'numeric',
@@ -98,7 +95,7 @@ export function createNewArticleEmailTemplate(articles: (ArticleMetaData & { fol
                         <p style="color: #374151; font-size: 16px; margin: 0 0 16px 0;">
                             Want to see all my articles?
                         </p>
-                        <a href="${baseUrl}" style="display: inline-block; background: #1f2937; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">
+                        <a href="${siteUrl}" style="display: inline-block; background: #1f2937; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">
                             Visit My Blog
                         </a>
                     </div>

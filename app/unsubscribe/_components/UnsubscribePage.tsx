@@ -24,7 +24,12 @@ export function UnsubscribePage() {
                     return;
                 }
 
-                await removeEmailSubscription(id, email);
+                const result = await removeEmailSubscription(id, email);
+                if (!result.success) {
+                    setState("error");
+                    setErrorMessage(result.error);
+                    return;
+                }
                 setState("success");
             } catch (error) {
                 setState("error");

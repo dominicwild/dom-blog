@@ -14,13 +14,17 @@ type EmailParams = {
     replyTo?: string | string[];
 }
 
+export type SendEmailResult =
+    | { success: true; messageId?: string }
+    | { success: false; error: string };
+
 export async function sendEmail({
                                     to,
                                     subject,
                                     htmlBody,
                                     textBody,
                                     replyTo
-                                }: EmailParams) {
+                                }: EmailParams): Promise<SendEmailResult> {
 
     if (process.env.SEND_EMAILS === "false") {
         console.log(`Sent email with body ${htmlBody}`)
@@ -62,6 +66,7 @@ export async function sendEmail({
         return {success: true, messageId: response.MessageId};
     } catch (error) {
         console.error("Error sending email:", error);
-        return {success: false, error};
+        const message = error instanceof Error && error.message ? error.message : "Failed to send email.";
+        return {success: false, error: message};
     }
 }

@@ -1,4 +1,3 @@
-"use server"
 import * as fs from "node:fs";
 import path from "node:path";
 
@@ -64,12 +63,12 @@ export async function getArticleCardData() {
     )
 
     const cardData = articleMetadata
-        .filter(articleMetadata => articleMetadata !== null)
-        .map(async articleMetadata => {
-            const timeToReadMinutes = await getReadingTimeEstimation(articleMetadata.content);
+        .filter((article): article is NonNullable<typeof article> => article !== null && Boolean(article.show))
+        .map(async ({content, ...metadata}) => {
+            const timeToReadMinutes = await getReadingTimeEstimation(content);
 
             return {
-                ...articleMetadata,
+                ...metadata,
                 timeToReadMinutes
             }
         })

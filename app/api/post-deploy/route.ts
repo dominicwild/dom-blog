@@ -12,7 +12,12 @@ export async function GET(request: Request) {
         });
     }
 
-    await sendNewArticleEmail();
+    const result = await sendNewArticleEmail();
+    if (!result.ok) {
+        return new Response('Failed to send article notification emails', {
+            status: 500,
+        });
+    }
 
     return new Response('Request validated', {
         status: 200,
@@ -25,7 +30,7 @@ async function getAllEmails() {
     const {Email} = await getDb();
     const {data} = await Email.scan
         .where(({email}, {exists}) => exists(email))
-        .go();
+        .go({pages: "all"});
 
     return data;
 }
@@ -47,7 +52,7 @@ async function getMissingArticleMetaData(missingArticles: string[]) {
     return nonNullArticleMetaData;
 }
 
-async function sendNewArticleEmail() {
+async function sendNewArticleEmail(): Promise<{ ok: true } | { ok: false; failedCount: number }> {
     const {ArticleList} = await getDb();
 
     const result = await ArticleList.get({id: ARTICLE_LIST_ID}).go();
@@ -62,32 +67,58 @@ async function sendNewArticleEmail() {
 
     if (missingArticles.length === 0) {
         console.log("No new articles have been published. Skipping sending emails.")
-        return;
+        return {ok: true};
+    }
+
+    const articleMetaData = await getMissingArticleMetaData(missingArticles);
+
+    if (articleMetaData.length === 0) {
+        console.log("No new visible articles have been published. Skipping sending emails.");
+        return {ok: true};
     }
 
     const emails = await getAllEmails();
-    const articleMetaData = await getMissingArticleMetaData(missingArticles);
+    const confirmedEmails = emails.filter(
+        (record): record is typeof record & { email: string } => Boolean(record.email)
+    );
 
-    if (emails.length === 0) {
+    if (confirmedEmails.length === 0) {
         console.log("No users with confirmed emails to send emails to.")
-        return;
+        return {ok: true};
     }
 
-    await ArticleList.put({id: ARTICLE_LIST_ID, articles: [...existingArticles, ...missingArticles]}).go()
+    const failedRecipients: string[] = [];
 
-    for (let emailRecord of emails) {
-        if (!emailRecord.email) {
-            continue
-        }
-        const unsubscribeLink = await createUnsubscribeLink(emailRecord.email, emailRecord.id)
-        await sendEmail({
+    for (const emailRecord of confirmedEmails) {
+        const unsubscribeLink = await createUnsubscribeLink(emailRecord.email, emailRecord.id);
+        const sendResult = await sendEmail({
             to: emailRecord.email,
             subject: "Dominic's Blog - New Article Posted",
             textBody: "Dominic has posted an article!",
             htmlBody: createNewArticleEmailTemplate(articleMetaData, unsubscribeLink)
-        })
-        console.log(`Email sent to: ${emailRecord.email}`)
+        });
+        if (!sendResult.success) {
+            console.error(`Failed to send email to ${emailRecord.email}:`, sendResult.error);
+            failedRecipients.push(emailRecord.email);
+            continue;
+        }
+        console.log(`Email sent to: ${emailRecord.email}`);
     }
+
+    const nobodyReached = failedRecipients.length === confirmedEmails.length;
+    if (nobodyReached) {
+        return {ok: false, failedCount: failedRecipients.length};
+    }
+
+    const updatedArticles = Array.from(
+        new Set([...articles, ...articleMetaData.map(article => article.folder)])
+    );
+    await ArticleList.put({id: ARTICLE_LIST_ID, articles: updatedArticles}).go();
+
+    if (failedRecipients.length > 0) {
+        return {ok: false, failedCount: failedRecipients.length};
+    }
+    return {ok: true};
 }
 
 

@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import {ArrowRight, Calendar, Clock} from 'lucide-react';
 import {motion} from 'motion/react';
-import {getArticleCardData} from "@/articles/getArticles";
+import type {getArticleCardData} from "@/articles/getArticles";
 
 const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardData>> }) => {
     const dateFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -12,8 +12,6 @@ const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardD
         month: 'long',
         day: 'numeric',
     });
-
-    const blogsToShow = blogs.filter(blog => blog.show)
 
     return (
         <main className="flex-grow container mx-auto px-4 py-12 text-white">
@@ -31,7 +29,7 @@ const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardD
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {blogsToShow.map((blog, index) => {
+                    {blogs.map((blog, index) => {
                         const imageSrc = blog.image || "/placeholder.png";
 
                         return (

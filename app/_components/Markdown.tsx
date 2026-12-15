@@ -95,7 +95,7 @@ const Markdown = ({
             }
             const isBlock = code.includes('\n');
             return isBlock ? (
-                <code className="bg-gray-950 block p-4 border-2 border-gray-700 rounded" {...props}>
+                <code className="bg-gray-950 block p-4 border-2 border-gray-700 rounded whitespace-pre-wrap" {...props}>
                     {children}
                 </code>
             ) : (
