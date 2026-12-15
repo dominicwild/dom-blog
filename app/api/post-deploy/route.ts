@@ -105,7 +105,8 @@ async function sendNewArticleEmail(): Promise<{ ok: true } | { ok: false; failed
         console.log(`Email sent to: ${emailRecord.email}`);
     }
 
-    if (failedRecipients.length > 0) {
+    const nobodyReached = failedRecipients.length === confirmedEmails.length;
+    if (nobodyReached) {
         return {ok: false, failedCount: failedRecipients.length};
     }
 
@@ -114,6 +115,9 @@ async function sendNewArticleEmail(): Promise<{ ok: true } | { ok: false; failed
     );
     await ArticleList.put({id: ARTICLE_LIST_ID, articles: updatedArticles}).go();
 
+    if (failedRecipients.length > 0) {
+        return {ok: false, failedCount: failedRecipients.length};
+    }
     return {ok: true};
 }
 

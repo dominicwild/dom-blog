@@ -66,7 +66,7 @@ describe("post-deploy SES failure handling", () => {
     );
   });
 
-  it("returns 500 without marking articles sent when any subscriber send fails", async () => {
+  it("returns 500 but marks articles sent when only some subscriber sends fail, so nobody gets the email twice", async () => {
     mockAws.reset();
 
     const { getAllArticleParams } = await import("@/articles/getArticles");
@@ -101,6 +101,15 @@ describe("post-deploy SES failure handling", () => {
       mockAws.state.sesCalls.map((call) => call.to).sort(),
       ["bad@example.com", "good@example.com"]
     );
-    assert.ok(!getStoredArticleList(mockAws.state).includes("boring-reality-of-ai"));
+    assert.ok(getStoredArticleList(mockAws.state).includes("boring-reality-of-ai"));
+
+    mockAws.state.sesCalls.length = 0;
+    const rerun = await GET(
+      new Request("http://localhost/api/post-deploy", {
+        headers: { authorization: "Bearer test-cron-secret" },
+      })
+    );
+    assert.equal(rerun.status, 200);
+    assert.equal(mockAws.state.sesCalls.length, 0);
   });
 });

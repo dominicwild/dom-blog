@@ -225,7 +225,6 @@ export function setTestAwsEnv(awsUrl: string) {
   process.env.SES_FROM_EMAIL_DOMAIN = "blog.dominicwild.com";
   process.env.SEND_EMAILS = "true";
   process.env.CRON_SECRET = "test-cron-secret";
-  process.env.VERCEL_PROJECT_PRODUCTION_URL = "blog.dominicwild.com";
 }
 
 export function putArticleList(state: MockAwsState, articles: string[]) {

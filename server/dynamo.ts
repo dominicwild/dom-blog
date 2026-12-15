@@ -4,7 +4,7 @@ import {Entity} from "electrodb";
 import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {createHmac} from "node:crypto";
 import {sendEmail, type SendEmailResult} from "@/server/email";
-import {getProductionBaseUrl} from "@/server/url";
+import {siteUrl} from "@/app/seo";
 
 export async function getDb() {
 
@@ -110,12 +110,12 @@ function hash(value: string) {
     return createHmac("sha256", process.env.HASH_KEY!).update(value).digest("hex");
 }
 
-function createEmailConfirmationLink(baseUrl: string, email: string, id: string) {
-    return `${baseUrl}/confirm?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
+function createEmailConfirmationLink(email: string, id: string) {
+    return `${siteUrl}/confirm?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
 }
 
 export async function createUnsubscribeLink(email: string, id: string) {
-    return `${getProductionBaseUrl()}/unsubscribe?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
+    return `${siteUrl}/unsubscribe?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
 }
 
 export type SubscriptionActionResult =
@@ -135,13 +135,12 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
         return {success: false, error: "Email already exists"};
     }
 
-    const baseUrl = getProductionBaseUrl();
     const createdNewRecord = !existingRecord;
     const recordId = existingRecord
         ? existingRecord.id
         : (await db.Email.put({emailHash}).go()).data.id;
 
-    const confirmationLink = createEmailConfirmationLink(baseUrl, email, recordId);
+    const confirmationLink = createEmailConfirmationLink(email, recordId);
     const unsubscribeLink = await createUnsubscribeLink(email, recordId);
 
     const emailResult = await sendEmail({

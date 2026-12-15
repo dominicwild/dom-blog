@@ -14,10 +14,8 @@ describe("email link generation", () => {
     await mockAws.close();
   });
 
-  it("includes https:// on confirmation, unsubscribe and article links when VERCEL_PROJECT_PRODUCTION_URL is a bare hostname", async () => {
+  it("includes https:// on confirmation, unsubscribe and article links", async () => {
     mockAws.reset();
-    process.env.VERCEL_PROJECT_PRODUCTION_URL = "blog.dominicwild.com";
-
     const { submitEmail, createUnsubscribeLink } = await import("@/server/dynamo");
     const { createNewArticleEmailTemplate } = await import("@/app/api/post-deploy/emailBuilder");
 
@@ -65,9 +63,7 @@ describe("email link generation", () => {
     ]);
   });
 
-  it("does not double-prepend https:// when VERCEL_PROJECT_PRODUCTION_URL already includes a scheme", async () => {
-    process.env.VERCEL_PROJECT_PRODUCTION_URL = "https://blog.dominicwild.com/";
-
+  it("resolves relative, absolute and protocol-relative cover images", async () => {
     const { createUnsubscribeLink } = await import("@/server/dynamo");
     const { createNewArticleEmailTemplate } = await import("@/app/api/post-deploy/emailBuilder");
 
@@ -121,20 +117,5 @@ describe("email link generation", () => {
     assert.ok(articleHrefs.every((href) => !href.startsWith("https://https://")));
     assert.ok(articleHrefs.includes("https://blog.dominicwild.com/blogs/boring-reality-of-ai"));
     assert.ok(articleHrefs.includes("https://blog.dominicwild.com"));
-  });
-
-  it("rejects missing or invalid VERCEL_PROJECT_PRODUCTION_URL without storing a pending email", async () => {
-    mockAws.reset();
-    const { getProductionBaseUrl } = await import("@/server/url");
-    const { submitEmail } = await import("@/server/dynamo");
-
-    process.env.VERCEL_PROJECT_PRODUCTION_URL = "   ";
-    assert.throws(() => getProductionBaseUrl(), /VERCEL_PROJECT_PRODUCTION_URL is not configured/);
-    await assert.rejects(() => submitEmail("charlie@example.com"), /VERCEL_PROJECT_PRODUCTION_URL/);
-    assert.equal(mockAws.state.items.size, 0);
-
-    process.env.VERCEL_PROJECT_PRODUCTION_URL = "https://";
-    assert.throws(() => getProductionBaseUrl(), TypeError);
-    process.env.VERCEL_PROJECT_PRODUCTION_URL = "blog.dominicwild.com";
   });
 });
