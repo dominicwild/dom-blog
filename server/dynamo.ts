@@ -122,10 +122,6 @@ export type SubscriptionActionResult =
     | { success: true }
     | { success: false; error: string };
 
-export type ConfirmSubscriptionResult =
-    | { success: true; verified: boolean }
-    | { success: false; error: string };
-
 export async function submitEmail(email: string): Promise<SendEmailResult> {
     const db = await getDb();
 
@@ -172,7 +168,7 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
     return emailResult;
 }
 
-export async function confirmEmailSubscription(id: string, email: string): Promise<ConfirmSubscriptionResult> {
+export async function confirmEmailSubscription(id: string, email: string): Promise<SubscriptionActionResult> {
     const emailHash = hash(email);
     const db = await getDb();
     const {data} = await db.Email.query.byId({id}).go();
@@ -186,9 +182,11 @@ export async function confirmEmailSubscription(id: string, email: string): Promi
 
     const record = data[0];
 
-    const isVerified = record.emailHash === emailHash;
+    if (record.emailHash !== emailHash) {
+        return {success: false, error: "Your email could not be verified."};
+    }
 
-    if (isVerified && !record.email) {
+    if (!record.email) {
         await db.Email.put({
             emailHash,
             id,
@@ -196,7 +194,7 @@ export async function confirmEmailSubscription(id: string, email: string): Promi
         }).go();
     }
 
-    return {success: true, verified: isVerified};
+    return {success: true};
 }
 
 export async function removeEmailSubscription(id: string, email: string): Promise<SubscriptionActionResult> {

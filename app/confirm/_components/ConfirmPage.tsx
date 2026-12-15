@@ -30,10 +30,6 @@ export function ConfirmPage() {
                     setErrorMessage(result.error);
                     return;
                 }
-                if (!result.verified) {
-                    setState("error")
-                    setErrorMessage("Your email could not be verified.");
-                }
                 setState("success");
             } catch (error) {
                 setState("error");
