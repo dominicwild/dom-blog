@@ -45,18 +45,13 @@ export function EmailSubmit() {
 
         try {
             const result = await submitEmail(email);
-            console.log(result);
-            if (result?.success) {
+            if (result.success) {
                 setSubmitted(true);
             } else {
-                if (result && result.error) {
-                    setError((result.error as unknown as Error).message);
-                } else {
-                    setError("An unknown error occurred.");
-                }
+                setError(result.error || "An unknown error occurred.");
             }
         } catch (e) {
-            setError((e as unknown as Error).message);
+            setError(e instanceof Error ? e.message : "An unknown error occurred.");
         } finally {
             setSubmitting(false);
         }

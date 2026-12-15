@@ -24,8 +24,13 @@ export function ConfirmPage() {
                     return;
                 }
 
-                const isVerified = await confirmEmailSubscription(id, email);
-                if (!isVerified) {
+                const result = await confirmEmailSubscription(id, email);
+                if (!result.success) {
+                    setState("error");
+                    setErrorMessage(result.error);
+                    return;
+                }
+                if (!result.verified) {
                     setState("error")
                     setErrorMessage("Your email could not be verified.");
                 }

@@ -3,7 +3,7 @@
 import {Entity} from "electrodb";
 import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {createHmac} from "node:crypto";
-import {sendEmail} from "@/server/email";
+import {sendEmail, type SendEmailResult} from "@/server/email";
 import {getProductionBaseUrl} from "@/server/url";
 
 export async function getDb() {
@@ -118,26 +118,36 @@ export async function createUnsubscribeLink(email: string, id: string) {
     return `${getProductionBaseUrl()}/unsubscribe?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
 }
 
-export async function submitEmail(email: string) {
+export type SubscriptionActionResult =
+    | { success: true }
+    | { success: false; error: string };
+
+export type ConfirmSubscriptionResult =
+    | { success: true; verified: boolean }
+    | { success: false; error: string };
+
+export async function submitEmail(email: string): Promise<SendEmailResult> {
     const db = await getDb();
 
-    const emailHash = hash(email)
+    const emailHash = hash(email);
     const emailExists = await db.Email.query.byEmailHash({
         emailHash
-    }).go()
+    }).go();
 
-    if (emailExists.data.length > 0) {
-        throw new Error("Email already exists");
+    const existingRecord = emailExists.data[0];
+    if (existingRecord?.email) {
+        return {success: false, error: "Email already exists"};
     }
 
-    const result = await db.Email.put({
-        emailHash: hash(email),
-    }).go();
-    const record = result.data;
-    const confirmationLink = createEmailConfirmationLink(email, record.id);
-    const unsubscribeLink = await createUnsubscribeLink(email, record.id);
+    const createdNewRecord = !existingRecord;
+    const recordId = existingRecord
+        ? existingRecord.id
+        : (await db.Email.put({emailHash}).go()).data.id;
 
-    return await sendEmail({
+    const confirmationLink = createEmailConfirmationLink(email, recordId);
+    const unsubscribeLink = await createUnsubscribeLink(email, recordId);
+
+    const emailResult = await sendEmail({
         to: email,
         subject: "Confirm your subscription to Dominic's Blog",
         htmlBody: `
@@ -154,23 +164,29 @@ export async function submitEmail(email: string) {
         `,
         textBody: "Please confirm your email for blog updates. Best regards, Dominic"
     });
+
+    if (!emailResult.success && createdNewRecord) {
+        await db.Email.delete({emailHash}).go();
+    }
+
+    return emailResult;
 }
 
-export async function confirmEmailSubscription(id: string, email: string) {
+export async function confirmEmailSubscription(id: string, email: string): Promise<ConfirmSubscriptionResult> {
     const emailHash = hash(email);
     const db = await getDb();
     const {data} = await db.Email.query.byId({id}).go();
 
     if (data.length === 0) {
-        throw new Error("Could not find provided email address.");
+        return {success: false, error: "Could not find provided email address."};
     }
     if (data.length !== 1) {
-        throw new Error("Duplicate ID exists.");
+        return {success: false, error: "Duplicate ID exists."};
     }
 
-    const record = data[0]
+    const record = data[0];
 
-    const isVerified = record.emailHash === emailHash
+    const isVerified = record.emailHash === emailHash;
 
     if (isVerified && !record.email) {
         await db.Email.put({
@@ -180,20 +196,20 @@ export async function confirmEmailSubscription(id: string, email: string) {
         }).go();
     }
 
-    return isVerified;
+    return {success: true, verified: isVerified};
 }
 
-export async function removeEmailSubscription(id: string, email: string) {
+export async function removeEmailSubscription(id: string, email: string): Promise<SubscriptionActionResult> {
     const emailHash = hash(email);
     const db = await getDb();
     const {data} = await db.Email.query.byId({id}).go();
 
     if (data.length === 0) {
-        throw new Error("Could not find provided email address.");
+        return {success: false, error: "Could not find provided email address."};
     }
 
-    for (let record of data) {
-        const isVerified = record.emailHash === emailHash
+    for (const record of data) {
+        const isVerified = record.emailHash === emailHash;
 
         if (isVerified) {
             await db.Email.delete({
@@ -201,4 +217,6 @@ export async function removeEmailSubscription(id: string, email: string) {
             }).go();
         }
     }
+
+    return {success: true};
 }
