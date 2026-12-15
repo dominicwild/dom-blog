@@ -55,7 +55,28 @@ registerHooks({
       }
     }
 
-    return nextResolve(specifier, context);
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        "url" in error &&
+        (error.code === "ERR_UNSUPPORTED_DIR_IMPORT" || error.code === "ERR_MODULE_NOT_FOUND") &&
+        typeof error.url === "string" &&
+        error.url.startsWith("file://")
+      ) {
+        const target = resolveFile(fileURLToPath(error.url));
+        if (target) {
+          return {
+            url: pathToFileURL(target).href,
+            shortCircuit: true,
+          };
+        }
+      }
+      throw error;
+    }
   },
 
   load(url, context, nextLoad) {
