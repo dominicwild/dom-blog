@@ -30,7 +30,7 @@ async function getAllEmails() {
     const {Email} = await getDb();
     const {data} = await Email.scan
         .where(({email}, {exists}) => exists(email))
-        .go();
+        .go({pages: "all"});
 
     return data;
 }
