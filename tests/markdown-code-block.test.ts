@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Markdown from "@/app/_components/Markdown";
 
@@ -14,7 +13,7 @@ describe("Markdown unlabelled fenced code blocks", () => {
       "```",
     ].join("\n");
 
-    const html = renderToStaticMarkup(React.createElement(Markdown, { children: markdown }));
+    const html = renderToStaticMarkup(Markdown({ children: markdown }));
     const codeMatch = html.match(/<code class="([^"]+)">/);
 
     assert.ok(codeMatch, `Expected a <code> element in rendered HTML: ${html}`);
@@ -28,7 +27,7 @@ describe("Markdown unlabelled fenced code blocks", () => {
 
   it("keeps inline code styled as inline without block whitespace classes", () => {
     const html = renderToStaticMarkup(
-      React.createElement(Markdown, { children: "Use `grill-me` carefully." })
+      Markdown({ children: "Use `grill-me` carefully." })
     );
     const codeMatch = html.match(/<code class="([^"]+)">grill-me<\/code>/);
 
