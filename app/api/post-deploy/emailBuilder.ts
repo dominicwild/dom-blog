@@ -1,17 +1,18 @@
 import {ArticleMetaData} from "@/articles/getArticles";
+import {getProductionBaseUrl} from "@/server/url";
 
 export function createNewArticleEmailTemplate(articles: (ArticleMetaData & { folder: string })[],
                                               unsubscribeUrl: string
 ) {
-    const baseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const baseUrl = getProductionBaseUrl();
     const articleCount = articles.length;
     const pluralText = articleCount === 1 ? 'article' : 'articles';
 
     const articleCards = articles.map(article => {
         const articleUrl = `${baseUrl}/blogs/${article.folder}`;
         let imageUrl = article.image ? `${article.image}` : '';
-        if (imageUrl.charAt(0) === '/') {
-            imageUrl = `https://${baseUrl}${imageUrl}`;
+        if (imageUrl.startsWith('/')) {
+            imageUrl = `${baseUrl}${imageUrl}`;
         }
 
         const formattedDate = new Date(article.date).toLocaleDateString('en-US', {

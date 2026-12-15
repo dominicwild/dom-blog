@@ -4,6 +4,7 @@ import {Entity} from "electrodb";
 import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {createHmac} from "node:crypto";
 import {sendEmail} from "@/server/email";
+import {getProductionBaseUrl} from "@/server/url";
 
 export async function getDb() {
 
@@ -110,11 +111,11 @@ function hash(value: string) {
 }
 
 function createEmailConfirmationLink(email: string, id: string) {
-    return `${process.env.VERCEL_PROJECT_PRODUCTION_URL!}/confirm?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
+    return `${getProductionBaseUrl()}/confirm?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
 }
 
 export async function createUnsubscribeLink(email: string, id: string) {
-    return `${process.env.VERCEL_PROJECT_PRODUCTION_URL!}/unsubscribe?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
+    return `${getProductionBaseUrl()}/unsubscribe?email=${encodeURIComponent(email)}&id=${encodeURIComponent(id)}`;
 }
 
 export async function submitEmail(email: string) {
