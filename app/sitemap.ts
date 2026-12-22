@@ -1,10 +1,9 @@
 import type {MetadataRoute} from "next";
-import {getArticleCardData} from "@/articles/getArticles";
+import {getVisibleArticleSummaries} from "@/articles/getArticles";
 import {absoluteUrl} from "@/app/seo";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const articles = await getArticleCardData();
-    const visibleArticles = articles.filter(article => article.show);
+    const visibleArticles = await getVisibleArticleSummaries();
     const latestArticleDate = visibleArticles[0]?.date ?? new Date();
 
     return [

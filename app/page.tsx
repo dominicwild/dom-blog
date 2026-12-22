@@ -8,7 +8,6 @@ import {getRecentArticlesMetadata, RecentArticles} from "@/articles/getArticles"
 import Link from "next/link";
 import {UnderlineLink} from "@/app/_components/UnderlineLink";
 import {placeholderTitle} from "@/app/constant";
-import {getDb} from "@/server/dynamo";
 import type {Metadata} from "next";
 
 export const metadata: Metadata = {

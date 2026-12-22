@@ -1,7 +1,6 @@
 import * as fs from "node:fs";
 import path from "node:path";
-
-
+import {cache} from "react";
 import {unified} from 'unified';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
@@ -24,7 +23,7 @@ function fetchArticleDirectories() {
     const fileNames = fs.readdirSync(articlesDirectory)
     const articleDirs: string[] = []
 
-    for (let fileName of fileNames) {
+    for (const fileName of fileNames) {
         const fileToCheck = path.join(articlesDirectory, fileName);
         const fileInfo = fs.statSync(fileToCheck)
         if (fileInfo.isDirectory()) {
@@ -55,26 +54,37 @@ async function getReadingTimeEstimation(markdown: string) {
     return Math.max(1, Math.round(filteredWords.length / wordsPerMinute));
 }
 
-export async function getArticleCardData() {
+export async function getVisibleArticleSummaries() {
     const articleDirs = fetchArticleDirectories();
-
-    const articleMetadata = await Promise.all(
-        articleDirs.map((folderName) => getArticleMetaData(folderName))
-    )
-
-    const cardData = articleMetadata
-        .filter((article): article is NonNullable<typeof article> => article !== null && Boolean(article.show))
-        .map(async ({content, ...metadata}) => {
-            const timeToReadMinutes = await getReadingTimeEstimation(content);
-
+    const summaries = await Promise.all(
+        articleDirs.map(async (dir) => {
+            const metadata = await getMetadataForArticle(dir);
             return {
                 ...metadata,
-                timeToReadMinutes
-            }
+                folder: dir,
+            };
         })
+    );
+    return summaries
+        .filter((article) => Boolean(article.show))
+        .sort(byArticleDateDescending());
+}
 
-    return (await Promise.all(cardData))
-        .sort(byArticleDateDescending())
+export async function getArticleCardData() {
+    const visibleArticles = await getVisibleArticleSummaries();
+
+    const cardData = visibleArticles.map(async (metadata) => {
+        const markdownFilePath = path.join(articlesDirectory, metadata.folder, "article.md");
+        const content = fs.readFileSync(markdownFilePath, "utf8");
+        const timeToReadMinutes = await getReadingTimeEstimation(content);
+
+        return {
+            ...metadata,
+            timeToReadMinutes
+        };
+    });
+
+    return Promise.all(cardData);
 }
 
 async function getMetadataForArticle(dir: string) {
@@ -91,24 +101,11 @@ function byArticleDateDescending() {
 }
 
 export async function getRecentArticlesMetadata() {
-    const articleDirs = fetchArticleDirectories();
-
-    const articleMetadataPromises = articleDirs.map(async dir => {
-        // Must be relative imports, absolute are not supported
-        const metadata = await getMetadataForArticle(dir);
-        return {
-            ...metadata,
-            folder: dir
-        }
-    })
-
-    const articleMetadata = await Promise.all(articleMetadataPromises);
-    return articleMetadata.filter(metadata => metadata.show)
-        .sort(byArticleDateDescending())
-        .slice(0, 3);
+    const visibleArticles = await getVisibleArticleSummaries();
+    return visibleArticles.slice(0, 3);
 }
 
-export async function getArticleMetaData(folderName: string) {
+export const getArticleMetaData = cache(async (folderName: string) => {
     const articleFolderFilePath = path.join(articlesDirectory, folderName);
     if (!fs.existsSync(articleFolderFilePath)) {
         return null;
@@ -128,4 +125,4 @@ export async function getArticleMetaData(folderName: string) {
         content: markdownContent,
         folder: folderName,
     }
-}
+});

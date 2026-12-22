@@ -1,12 +1,19 @@
-import React, {Suspense} from 'react';
-import {getArticleCardData, getArticleMetaData} from "@/articles/getArticles";
+import React from 'react';
+import {getArticleMetaData, getVisibleArticleSummaries} from "@/articles/getArticles";
 import {Calendar, Tag} from "lucide-react";
 import Markdown from "@/app/_components/Markdown";
 import {Badge} from "@/components/ui/badge";
-import {Spinner} from "@/components/ui/spinner";
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
 import {absoluteUrl, siteAuthor, siteImage, siteName} from "@/app/seo";
+
+export const dynamicParams = false;
+
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+});
 
 
 export async function generateMetadata({params}: { params: Promise<Record<string, string>> }) {
@@ -61,20 +68,16 @@ export async function generateMetadata({params}: { params: Promise<Record<string
 }
 
 export async function generateStaticParams() {
-    const blogs = await getArticleCardData();
+    const blogs = await getVisibleArticleSummaries();
 
-    return blogs.filter(article => article.show).map(article => ({
+    return blogs.map(article => ({
         slug: article.folder,
-    }))
+    }));
 }
 
-async function Article({slug}: { slug: string }) {
-    const articleMetadata = await getArticleMetaData(slug);
+type LoadedArticle = NonNullable<Awaited<ReturnType<typeof getArticleMetaData>>>;
 
-    if (!articleMetadata || !articleMetadata.show) {
-        notFound();
-    }
-
+function Article({slug, articleMetadata}: { slug: string; articleMetadata: LoadedArticle }) {
     const articleUrl = absoluteUrl(`/blogs/${slug}`);
     const imageUrl = absoluteUrl(articleMetadata.image ?? siteImage);
     const blogPostingSchema = {
@@ -103,12 +106,6 @@ async function Article({slug}: { slug: string }) {
         },
         keywords: articleMetadata.tags.join(", "),
     };
-
-    const dateFormatter = new Intl.DateTimeFormat('en-US', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-    });
 
     return (
         <div className={"container text-white"}>
@@ -159,13 +156,5 @@ export default async function Page({params}: { params: Promise<Record<string, st
         notFound();
     }
 
-    return (
-        <Suspense fallback={
-            <div className="flex justify-center items-center h-screen w-full">
-                <Spinner size="xl" variant="primary"/>
-            </div>
-        }>
-            <Article slug={slug}/>
-        </Suspense>
-    );
+    return <Article slug={slug} articleMetadata={articleMetadata}/>;
 }

@@ -1,4 +1,3 @@
-import {createHmac} from "node:crypto";
 import {createUnsubscribeLink, getDb} from "@/server/dynamo";
 import {getAllArticleParams, getArticleMetaData} from "@/articles/getArticles";
 import {sendEmail} from "@/server/email";

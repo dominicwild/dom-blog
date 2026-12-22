@@ -6,13 +6,12 @@ import {createHmac} from "node:crypto";
 import {sendEmail, type SendEmailResult} from "@/server/email";
 import {siteUrl} from "@/app/seo";
 
-export async function getDb() {
+const dbCache = new Map<string, ReturnType<typeof createDb>>();
 
+function createDb(table: string | undefined) {
     const client = new DynamoDBClient({
         region: "eu-west-1"
     });
-
-    const table = process.env.DYNAMO_TABLE_NAME;
 
     const Email = new Entity(
         {
@@ -103,7 +102,19 @@ export async function getDb() {
         {client, table},
     );
 
-    return {Email, ArticleList}
+    return {Email, ArticleList};
+}
+
+export async function getDb() {
+    const table = process.env.DYNAMO_TABLE_NAME;
+    const endpoint = process.env.AWS_ENDPOINT_URL_DYNAMODB ?? "";
+    const cacheKey = `${table ?? ""}|${endpoint}`;
+    let cached = dbCache.get(cacheKey);
+    if (!cached) {
+        cached = createDb(table);
+        dbCache.set(cacheKey, cached);
+    }
+    return cached;
 }
 
 function hash(value: string) {
