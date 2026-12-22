@@ -2,7 +2,7 @@
 import {useSearchParams} from "next/navigation";
 import {useEffect, useState} from "react";
 import {confirmEmailSubscription} from "@/server/dynamo";
-import {AnimatePresence, motion} from "framer-motion";
+import {AnimatePresence, motion} from "motion/react";
 import {CheckCircle, Loader2, XCircle} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import Link from "next/link";

@@ -3,7 +3,7 @@ import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
 import React, {useState, useRef, useEffect} from "react";
 import {submitEmail} from "@/server/dynamo";
-import {motion, AnimatePresence} from "framer-motion";
+import {motion, AnimatePresence} from "motion/react";
 import {Send, CheckCircle, AlertCircle, Loader2} from "lucide-react";
 
 export function EmailSubmit() {
