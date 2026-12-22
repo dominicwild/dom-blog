@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "dev-no-turbo": "next dev",
-    "build": "next build --webpack",
+    "build": "next build",
     "build:production": "./scripts/build.sh",
     "start": "next start",
     "test": "node --import ./tests/register.mjs --test --test-concurrency=4 tests/*.test.ts",

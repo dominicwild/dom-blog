@@ -1,1 +1,1 @@
-npm run build --webpack
+npm run build
