@@ -59,9 +59,15 @@ export default function ParticleCanvas() {
         const bgCtx = bgCanvas.getContext("2d")
         if (!bgCtx) return
 
+        let bgGradient: CanvasGradient | null = null
+
         const resizeCanvas = () => {
             bgCanvas.width = window.innerWidth
             bgCanvas.height = window.innerHeight
+            const gradient = bgCtx.createLinearGradient(0, 0, 0, bgCanvas.height)
+            gradient.addColorStop(0, "#0f172a") // Dark blue
+            gradient.addColorStop(1, "#0c4a6e") // Darker blue
+            bgGradient = gradient
         }
 
         resizeCanvas()
@@ -70,7 +76,6 @@ export default function ParticleCanvas() {
         // Create background particles
         const createBackgroundParticles = () => {
             const particles: BackgroundParticle[] = []
-            // More background particles for texture
             const particleCount = Math.floor((window.innerWidth * window.innerHeight) / 8000)
 
             for (let i = 0; i < particleCount; i++) {
@@ -88,163 +93,147 @@ export default function ParticleCanvas() {
 
         createBackgroundParticles()
 
-        // Perlin noise function (simplified)
-        const noise = (x: number, y: number) => {
-            const X = Math.floor(x) & 255
-            const Y = Math.floor(y) & 255
-            return (Math.sin(X * 0.1 + Y * 0.1) * 0.5 + 0.5) * (Math.cos(X * 0.1) * 0.5 + 0.5)
-        }
-
-        // Create noise texture
-        const createNoiseTexture = () => {
+        // Create a small tileable noise pattern instead of filling a full-viewport ImageData synchronously
+        const createNoisePattern = () => {
+            const tileSize = 128
             const noiseCanvas = document.createElement("canvas")
-            noiseCanvas.width = bgCanvas.width
-            noiseCanvas.height = bgCanvas.height
+            noiseCanvas.width = tileSize
+            noiseCanvas.height = tileSize
             const noiseCtx = noiseCanvas.getContext("2d")
             if (!noiseCtx) return null
 
-            const imageData = noiseCtx.createImageData(noiseCanvas.width, noiseCanvas.height)
+            const imageData = noiseCtx.createImageData(tileSize, tileSize)
             const data = imageData.data
 
-            for (let y = 0; y < noiseCanvas.height; y++) {
-                for (let x = 0; x < noiseCanvas.width; x++) {
-                    // Generate noise value
-                    const value = Math.random() * 50
-                    const index = (y * noiseCanvas.width + x) * 4
-
-                    // Set RGBA values
-                    data[index] = data[index + 1] = data[index + 2] = value
-                    data[index + 3] = 10 // Low alpha for subtle effect
-                }
+            for (let i = 0; i < data.length; i += 4) {
+                const value = Math.random() * 50
+                data[i] = data[i + 1] = data[i + 2] = value
+                data[i + 3] = 10
             }
 
             noiseCtx.putImageData(imageData, 0, 0)
-            return noiseCanvas
+            return bgCtx.createPattern(noiseCanvas, "repeat")
         }
 
-        const noiseTexture = createNoiseTexture()
+        const noisePattern = createNoisePattern()
+        const HEX_SIZE = 60
+        const HEX_HEIGHT = HEX_SIZE * Math.sqrt(3)
+        const HEX_COS = Array.from({length: 6}, (_, i) => HEX_SIZE * Math.cos(((2 * Math.PI) / 6) * i))
+        const HEX_SIN = Array.from({length: 6}, (_, i) => HEX_SIZE * Math.sin(((2 * Math.PI) / 6) * i))
+
+        let bgOnScreen = true
+        let bgRunning = false
 
         // Background animation loop
         const animateBg = () => {
-            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height)
+            if (!bgRunning) return
 
-            // Draw background gradient
-            const gradient = bgCtx.createLinearGradient(0, 0, 0, bgCanvas.height)
-            gradient.addColorStop(0, "#0f172a") // Dark blue
-            gradient.addColorStop(1, "#0c4a6e") // Darker blue
-            bgCtx.fillStyle = gradient
-            bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height)
+            if (bgGradient) {
+                bgCtx.fillStyle = bgGradient
+                bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height)
+            }
 
-            // Apply noise texture
-            if (noiseTexture) {
+            // Apply tiled noise texture
+            if (noisePattern) {
                 bgCtx.globalAlpha = 0.15
-                bgCtx.drawImage(noiseTexture, 0, 0)
+                bgCtx.fillStyle = noisePattern
+                bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height)
                 bgCtx.globalAlpha = 1.0
             }
 
-            // Draw hexagonal grid pattern
-            const hexSize = 60
+            // Draw hexagonal grid pattern in a single batched path
             const time = performance.now() / 1500
             noiseOffsetRef.current += 0.5
 
-            bgCtx.strokeStyle = "rgba(30, 58, 138, 0.9)" // Very subtle blue
+            bgCtx.strokeStyle = "rgba(30, 58, 138, 0.9)"
             bgCtx.lineWidth = 0.5
+            bgCtx.beginPath()
 
-            // Draw hexagonal grid
-            const height = hexSize * Math.sqrt(3)
-            for (let row = -1; row < bgCanvas.height / height + 1; row++) {
-                for (let col = -1; col < bgCanvas.width / hexSize + 1; col++) {
-                    const centerX = col * hexSize * 1.5
-                    const centerY = row * height + (col % 2 === 0 ? 0 : height / 2)
-
-                    // Add subtle movement to the grid
+            const maxRow = bgCanvas.height / HEX_HEIGHT + 1
+            const maxCol = bgCanvas.width / HEX_SIZE + 1
+            for (let row = -1; row < maxRow; row++) {
+                for (let col = -1; col < maxCol; col++) {
+                    const centerX = col * HEX_SIZE * 1.5
+                    const centerY = row * HEX_HEIGHT + (col % 2 === 0 ? 0 : HEX_HEIGHT / 2)
                     const offsetX = Math.sin(time + row * 0.2 + col * 0.3) * 5
                     const offsetY = Math.cos(time + row * 0.3 + col * 0.2) * 5
+                    const cx = centerX + offsetX
+                    const cy = centerY + offsetY
 
-                    bgCtx.beginPath()
-                    for (let i = 0; i < 6; i++) {
-                        const angle = ((2 * Math.PI) / 6) * i
-                        const x = centerX + offsetX + hexSize * Math.cos(angle)
-                        const y = centerY + offsetY + hexSize * Math.sin(angle)
-
-                        if (i === 0) {
-                            bgCtx.moveTo(x, y)
-                        } else {
-                            bgCtx.lineTo(x, y)
-                        }
+                    bgCtx.moveTo(cx + HEX_COS[0], cy + HEX_SIN[0])
+                    for (let i = 1; i < 6; i++) {
+                        bgCtx.lineTo(cx + HEX_COS[i], cy + HEX_SIN[i])
                     }
                     bgCtx.closePath()
-                    bgCtx.stroke()
-
-                    // Occasionally fill some hexagons for more texture
-                    if (Math.random() < 0.0001) {
-                        bgCtx.fillStyle = "rgba(30, 58, 38, 0.9)"
-                        bgCtx.fill()
-                    }
                 }
             }
+            bgCtx.stroke()
 
             // Draw circuit-like lines for tech feel
-            bgCtx.strokeStyle = "rgba(56, 189, 248, 0.07)" // Light blue
+            bgCtx.strokeStyle = "rgba(56, 189, 248, 0.07)"
             bgCtx.lineWidth = 0.8
-
+            bgCtx.beginPath()
             const lineCount = 10
             for (let i = 0; i < lineCount; i++) {
-                const startX = Math.random() * bgCanvas.width
-                const startY = Math.random() * bgCanvas.height
-
-                bgCtx.beginPath()
-                bgCtx.moveTo(startX, startY)
-
-                let x = startX
-                let y = startY
+                let x = Math.random() * bgCanvas.width
+                let y = Math.random() * bgCanvas.height
+                bgCtx.moveTo(x, y)
                 const segments = 3 + Math.floor(Math.random() * 4)
-
                 for (let j = 0; j < segments; j++) {
-                    // Only horizontal or vertical movements for circuit-like appearance
                     if (Math.random() > 0.5) {
                         x += (Math.random() - 0.5) * bgCanvas.width * 0.3
                     } else {
                         y += (Math.random() - 0.5) * bgCanvas.height * 0.3
                     }
-
                     bgCtx.lineTo(x, y)
                 }
-
-                bgCtx.stroke()
             }
+            bgCtx.stroke()
 
             // Draw floating dust particles
             const bgParticles = bgParticlesRef.current
-
+            bgCtx.fillStyle = "rgba(148, 163, 184, 0.65)"
+            bgCtx.beginPath()
             for (let i = 0; i < bgParticles.length; i++) {
                 const p = bgParticles[i]
-
-                // Move particle upward slowly
                 p.y -= p.speed
-
-                // Wrap around when reaching the top
                 if (p.y < -10) {
                     p.y = bgCanvas.height + 10
                     p.x = Math.random() * bgCanvas.width
                 }
-
-                // Add slight horizontal drift
                 p.x += Math.sin(time * 1000 + i) * 0.2
-
-                // Draw particle
-                bgCtx.beginPath()
+                bgCtx.moveTo(p.x + p.size, p.y)
                 bgCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
-                bgCtx.fillStyle = `rgba(148, 163, 184, ${p.opacity * 0.3})` // Subtle gray-blue
-                bgCtx.fill()
             }
+            bgCtx.fill()
 
             bgAnimationRef.current = requestAnimationFrame(animateBg)
         }
 
+        const syncBgPlayback = () => {
+            const shouldRun = bgOnScreen && document.visibilityState === "visible"
+            if (shouldRun && !bgRunning) {
+                bgRunning = true
+                bgAnimationRef.current = requestAnimationFrame(animateBg)
+            } else if (!shouldRun && bgRunning) {
+                bgRunning = false
+                cancelAnimationFrame(bgAnimationRef.current)
+            }
+        }
+
+        const bgObserver = new IntersectionObserver((entries) => {
+            bgOnScreen = entries[entries.length - 1]?.isIntersecting ?? true
+            syncBgPlayback()
+        })
+        bgObserver.observe(bgCanvas)
+        document.addEventListener("visibilitychange", syncBgPlayback)
+        bgRunning = true
         animateBg()
 
         return () => {
+            bgRunning = false
+            bgObserver.disconnect()
+            document.removeEventListener("visibilitychange", syncBgPlayback)
             window.removeEventListener("resize", resizeCanvas)
             cancelAnimationFrame(bgAnimationRef.current)
         }
@@ -334,7 +323,11 @@ export default function ParticleCanvas() {
 
         createParticles()
 
+        let fgOnScreen = true
+        let fgRunning = false
+
         const animate = () => {
+            if (!fgRunning) return
             ctx.clearRect(0, 0, canvas.width, canvas.height)
 
             // Update particles
@@ -787,9 +780,30 @@ export default function ParticleCanvas() {
             animationRef.current = requestAnimationFrame(animate)
         }
 
+        const syncFgPlayback = () => {
+            const shouldRun = fgOnScreen && document.visibilityState === "visible"
+            if (shouldRun && !fgRunning) {
+                fgRunning = true
+                animationRef.current = requestAnimationFrame(animate)
+            } else if (!shouldRun && fgRunning) {
+                fgRunning = false
+                cancelAnimationFrame(animationRef.current)
+            }
+        }
+
+        const fgObserver = new IntersectionObserver((entries) => {
+            fgOnScreen = entries[entries.length - 1]?.isIntersecting ?? true
+            syncFgPlayback()
+        })
+        fgObserver.observe(canvas)
+        document.addEventListener("visibilitychange", syncFgPlayback)
+        fgRunning = true
         animate()
 
         return () => {
+            fgRunning = false
+            fgObserver.disconnect()
+            document.removeEventListener("visibilitychange", syncFgPlayback)
             window.removeEventListener("resize", resizeCanvas)
             window.removeEventListener("mousemove", handleMouseMove)
             cancelAnimationFrame(animationRef.current)
