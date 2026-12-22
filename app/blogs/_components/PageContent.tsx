@@ -47,7 +47,6 @@ const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardD
                                                 src={imageSrc}
                                                 alt={blog.title}
                                                 loading={isAboveFold ? "eager" : "lazy"}
-                                                fetchPriority={index === 0 ? "high" : undefined}
                                                 decoding="async"
                                                 className="relative z-10 h-full w-full object-contain"
                                             />
