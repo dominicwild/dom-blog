@@ -6,6 +6,9 @@ import {ArrowRight, Calendar, Clock} from 'lucide-react';
 import {motion} from 'motion/react';
 import type {getArticleCardData} from "@/articles/getArticles";
 
+// Two rows on desktop. Cards further down fetch their cover only as the reader scrolls towards them.
+const eagerCoverCount = 4;
+
 const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardData>> }) => {
     const dateFormatter = new Intl.DateTimeFormat('en-GB', {
         year: 'numeric',
@@ -31,6 +34,7 @@ const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardD
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     {blogs.map((blog, index) => {
                         const imageSrc = blog.image || "/placeholder.png";
+                        const imageLoading = index < eagerCoverCount ? undefined : "lazy";
 
                         return (
                             <motion.article
@@ -46,6 +50,7 @@ const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardD
                                     <div className="relative h-48 overflow-hidden bg-gray-950">
                                         <img
                                             src={imageSrc}
+                                            loading={imageLoading}
                                             alt=""
                                             aria-hidden="true"
                                             className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl saturate-125"
@@ -53,6 +58,7 @@ const PageContent = ({blogs}: { blogs: Awaited<ReturnType<typeof getArticleCardD
                                         <div className="absolute inset-0 bg-black/25"/>
                                         <img
                                             src={imageSrc}
+                                            loading={imageLoading}
                                             alt={blog.title}
                                             className="relative z-10 h-full w-full object-contain"
                                         />
