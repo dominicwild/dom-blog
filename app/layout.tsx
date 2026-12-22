@@ -1,5 +1,6 @@
 import type {Metadata} from "next";
 import {Montserrat} from "next/font/google";
+import {preconnect} from "react-dom";
 import "./globals.css";
 import {Analytics} from "@vercel/analytics/next";
 import React, {ReactNode} from "react";
@@ -62,13 +63,13 @@ const montserrat = Montserrat({
 export default function RootLayout({children,}: Readonly<{
     children: ReactNode;
 }>) {
+    preconnect("https://supernotes-resources.s3.amazonaws.com");
     return (
         <html lang="en">
-
-        <Analytics/>
         <body
             className={`${montserrat.className} antialiased !bg-[#1A2333]`}
         >
+        <Analytics/>
         <div className="absolute inset-0 bg-gradient-to-b from-blue-600/10 to-transparent pointer-events-none"></div>
         <div className={"min-h-screen"}>
             {children}
@@ -81,7 +82,6 @@ export default function RootLayout({children,}: Readonly<{
         </div>
         <VisitTracker privatePaths={[]}/>
         </body>
-
         </html>
     );
 }

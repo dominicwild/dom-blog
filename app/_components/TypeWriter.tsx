@@ -1,6 +1,5 @@
 "use client"
 
-import {motion} from 'motion/react';
 import React, {useState, useEffect} from 'react';
 
 interface TypeWriterProps {
@@ -19,10 +18,9 @@ const TypeWriter: React.FC<TypeWriterProps> = ({
                                                    hideEndCursor = false
                                                }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
-    const [showCursor, setShowCursor] = useState(true);
-    const text = children
-    const displayText = text.slice(0, currentIndex)
-    const finished = currentIndex >= text.length
+    const text = children;
+    const displayText = text.slice(0, currentIndex);
+    const finished = currentIndex >= text.length;
 
     useEffect(() => {
         if (currentIndex < text.length) {
@@ -34,17 +32,7 @@ const TypeWriter: React.FC<TypeWriterProps> = ({
         }
     }, [currentIndex, delay, text]);
 
-    // Blinking cursor effect
-    useEffect(() => {
-        if (finished && hideEndCursor) {
-            return;
-        }
-        const cursorInterval = setInterval(() => {
-            setShowCursor(prev => !prev);
-        }, 500);
-
-        return () => clearInterval(cursorInterval);
-    }, [finished, hideEndCursor]);
+    const showCursor = !finished || !hideEndCursor;
 
     return (
         <span className={`relative inline-grid ${className}`}>
@@ -52,10 +40,9 @@ const TypeWriter: React.FC<TypeWriterProps> = ({
       <span aria-hidden="true" className={`invisible col-start-1 row-start-1 ${textClassName}`}>{text}</span>
       <span aria-hidden="true" className={`col-start-1 row-start-1 ${textClassName}`}>
         {displayText}
-          <motion.span
-              className={`${showCursor ? 'opacity-100' : 'opacity-0'} transition-opacity duration-100 ease-in-out`}>
+          <span className={showCursor ? 'cursor-blink' : 'opacity-0'}>
               |
-          </motion.span>
+          </span>
       </span>
     </span>
     );
