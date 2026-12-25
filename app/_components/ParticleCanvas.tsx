@@ -124,22 +124,37 @@ export default function ParticleCanvas() {
 
         const noiseTexture = createNoiseTexture()
 
-        // Background animation loop
-        const animateBg = () => {
-            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height)
+        // The gradient and noise never change between frames, so they are drawn once per canvas size.
+        const createBackdrop = () => {
+            const backdrop = document.createElement("canvas")
+            backdrop.width = bgCanvas.width
+            backdrop.height = bgCanvas.height
+            const backdropCtx = backdrop.getContext("2d")
+            if (!backdropCtx) return backdrop
 
-            // Draw background gradient
-            const gradient = bgCtx.createLinearGradient(0, 0, 0, bgCanvas.height)
+            const gradient = backdropCtx.createLinearGradient(0, 0, 0, backdrop.height)
             gradient.addColorStop(0, "#0f172a") // Dark blue
             gradient.addColorStop(1, "#0c4a6e") // Darker blue
-            bgCtx.fillStyle = gradient
-            bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height)
+            backdropCtx.fillStyle = gradient
+            backdropCtx.fillRect(0, 0, backdrop.width, backdrop.height)
 
-            // Apply noise texture
             if (noiseTexture) {
-                bgCtx.globalAlpha = 0.15
-                bgCtx.drawImage(noiseTexture, 0, 0)
-                bgCtx.globalAlpha = 1.0
+                backdropCtx.globalAlpha = 0.15
+                backdropCtx.drawImage(noiseTexture, 0, 0)
+            }
+            return backdrop
+        }
+
+        let backdrop = createBackdrop()
+
+        // Background animation loop
+        const animateBg = () => {
+            if (backdrop.width !== bgCanvas.width || backdrop.height !== bgCanvas.height) {
+                backdrop = createBackdrop()
+            }
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height)
+            if (backdrop.width > 0 && backdrop.height > 0) {
+                bgCtx.drawImage(backdrop, 0, 0)
             }
 
             // Draw hexagonal grid pattern
