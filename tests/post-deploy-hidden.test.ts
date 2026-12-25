@@ -21,6 +21,21 @@ describe("post-deploy hidden article handling", () => {
     await mockAws.close();
   });
 
+  it("requires the daily job to be configured before processing articles", async () => {
+    const { GET } = await import("@/app/api/post-deploy/route");
+    const original = process.env.CRON_SECRET;
+    assert.ok(original);
+    try {
+      delete process.env.CRON_SECRET;
+      const response = await GET(new Request("http://localhost/api/post-deploy", {
+        headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+      }));
+      assert.equal(response.status, 401);
+    } finally {
+      process.env.CRON_SECRET = original;
+    }
+  });
+
   it("does not send an empty email or mark a show:false article as announced", async () => {
     mockAws.reset();
 

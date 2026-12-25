@@ -1,4 +1,4 @@
-import {createHmac} from "node:crypto";
+import {ConditionalCheckFailedException} from "@aws-sdk/client-dynamodb";
 import {createUnsubscribeLink, getDb} from "@/server/dynamo";
 import {getAllArticleParams, getArticleMetaData} from "@/articles/getArticles";
 import {sendEmail} from "@/server/email";
@@ -6,7 +6,8 @@ import {createNewArticleEmailTemplate} from "@/app/api/post-deploy/emailBuilder"
 
 export async function GET(request: Request) {
     const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || authHeader !== `Bearer ${secret}`) {
         return new Response('Unauthorized', {
             status: 401,
         });
@@ -87,7 +88,28 @@ async function sendNewArticleEmail(): Promise<{ ok: true } | { ok: false; failed
         return {ok: true};
     }
 
-    const failedRecipients: string[] = [];
+    const updatedArticles = [...articles, ...articleMetaData.map(article => article.folder)];
+    function replaceArticles(previous: string[], next: string[]) {
+        return ArticleList.put({id: ARTICLE_LIST_ID, articles: next})
+            .where((fields, {size, escape}) => `${size(fields.articles)} = ${escape(previous.length)}`)
+            .go({originalErr: true});
+    }
+
+    try {
+        if (result.data) {
+            await replaceArticles(articles, updatedArticles);
+        } else {
+            await ArticleList.create({id: ARTICLE_LIST_ID, articles: updatedArticles}).go({originalErr: true});
+        }
+    } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) {
+            console.log("Another run has claimed these articles.");
+            return {ok: true};
+        }
+        throw error;
+    }
+
+    let failedCount = 0;
 
     for (const emailRecord of confirmedEmails) {
         const unsubscribeLink = await createUnsubscribeLink(emailRecord.email, emailRecord.id);
@@ -98,25 +120,17 @@ async function sendNewArticleEmail(): Promise<{ ok: true } | { ok: false; failed
             htmlBody: createNewArticleEmailTemplate(articleMetaData, unsubscribeLink)
         });
         if (!sendResult.success) {
-            console.error(`Failed to send email to ${emailRecord.email}:`, sendResult.error);
-            failedRecipients.push(emailRecord.email);
-            continue;
+            failedCount++;
         }
-        console.log(`Email sent to: ${emailRecord.email}`);
     }
 
-    const nobodyReached = failedRecipients.length === confirmedEmails.length;
-    if (nobodyReached) {
-        return {ok: false, failedCount: failedRecipients.length};
+    if (failedCount === confirmedEmails.length) {
+        await replaceArticles(updatedArticles, articles);
     }
 
-    const updatedArticles = Array.from(
-        new Set([...articles, ...articleMetaData.map(article => article.folder)])
-    );
-    await ArticleList.put({id: ARTICLE_LIST_ID, articles: updatedArticles}).go();
-
-    if (failedRecipients.length > 0) {
-        return {ok: false, failedCount: failedRecipients.length};
+    if (failedCount > 0) {
+        console.error(`Failed to send ${failedCount} of ${confirmedEmails.length} article notifications.`);
+        return {ok: false, failedCount};
     }
     return {ok: true};
 }
