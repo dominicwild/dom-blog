@@ -1,5 +1,3 @@
-"use server"
-
 import {Entity} from "electrodb";
 import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {createHmac} from "node:crypto";

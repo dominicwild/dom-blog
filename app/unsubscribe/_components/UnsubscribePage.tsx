@@ -1,7 +1,7 @@
 "use client"
 import {useSearchParams} from "next/navigation";
 import {useEffect, useState} from "react";
-import {removeEmailSubscription} from "@/server/dynamo";
+import {removeEmailSubscription} from "@/server/subscriptions";
 import {AnimatePresence, motion} from "motion/react";
 import {CheckCircle, Loader2, XCircle} from "lucide-react";
 import {Button} from "@/components/ui/button";

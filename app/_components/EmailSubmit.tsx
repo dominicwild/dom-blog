@@ -2,7 +2,7 @@
 import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
 import React, {useState, useRef, useEffect} from "react";
-import {submitEmail} from "@/server/dynamo";
+import {submitEmail} from "@/server/subscriptions";
 import {motion, AnimatePresence} from "motion/react";
 import {Send, CheckCircle, AlertCircle, Loader2} from "lucide-react";
 
