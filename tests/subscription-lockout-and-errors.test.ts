@@ -14,6 +14,16 @@ describe("subscription lockout and serialisable Server Action errors", () => {
     await mockAws.close();
   });
 
+  it("limits requests from one source without blocking another", async () => {
+    mockAws.reset();
+    const { allowSubscriptionRequest } = await import("@/server/dynamo");
+    for (let i = 0; i < 10; i++) {
+      assert.equal(await allowSubscriptionRequest("first"), true);
+    }
+    assert.equal(await allowSubscriptionRequest("first"), false);
+    assert.equal(await allowSubscriptionRequest("second"), true);
+  });
+
   it("cleans up pending record on SES failure, returns a plain string error, and allows retrying", async () => {
     mockAws.reset();
 
