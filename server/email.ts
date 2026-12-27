@@ -25,7 +25,7 @@ export async function sendEmail({
                                 }: EmailParams): Promise<SendEmailResult> {
 
     if (process.env.SEND_EMAILS === "false") {
-        console.log(`Sent email with body ${htmlBody}`)
+        console.log("Email delivery disabled")
         return {success: true};
     }
 

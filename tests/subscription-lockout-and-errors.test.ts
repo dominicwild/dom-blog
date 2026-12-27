@@ -14,6 +14,16 @@ describe("subscription lockout and serialisable Server Action errors", () => {
     await mockAws.close();
   });
 
+  it("limits requests from one source without blocking another", async () => {
+    mockAws.reset();
+    const { allowSubscriptionRequest } = await import("@/server/dynamo");
+    for (let i = 0; i < 10; i++) {
+      assert.equal(await allowSubscriptionRequest("first"), true);
+    }
+    assert.equal(await allowSubscriptionRequest("first"), false);
+    assert.equal(await allowSubscriptionRequest("second"), true);
+  });
+
   it("cleans up pending record on SES failure, returns a plain string error, and allows retrying", async () => {
     mockAws.reset();
 
@@ -34,6 +44,17 @@ describe("subscription lockout and serialisable Server Action errors", () => {
     assert.equal(retryAttempt.success, true);
     assert.equal(mockAws.state.sesCalls.length, 1);
     assert.equal(mockAws.state.items.size, 1);
+  });
+
+  it("does not count a resend that failed", async () => {
+    mockAws.reset();
+    const { submitEmail } = await import("@/server/dynamo");
+    await submitEmail("dave@example.com");
+    const [before] = [...mockAws.state.items.values()];
+
+    mockAws.state.sesShouldFail = true;
+    assert.equal((await submitEmail("dave@example.com")).success, false);
+    assert.deepEqual([...mockAws.state.items.values()], [before]);
   });
 
   it("allows resending confirmation for an unconfirmed address and returns a plain error once confirmed", async () => {

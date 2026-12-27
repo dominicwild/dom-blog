@@ -1,5 +1,5 @@
 import {Entity} from "electrodb";
-import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
+import {ConditionalCheckFailedException, DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {createHmac} from "node:crypto";
 import {sendEmail, type SendEmailResult} from "@/server/email";
 import {siteUrl} from "@/app/seo";
@@ -32,6 +32,7 @@ export async function getDb() {
                     type: "string",
                     required: true,
                 },
+                lastResentAt: {type: "number"},
                 createdAt: {
                     type: "number",
                     required: true,
@@ -101,7 +102,22 @@ export async function getDb() {
         {client, table},
     );
 
-    return {Email, ArticleList}
+    const SubscriptionRequests = new Entity({
+        model: {entity: "subscriptionRequests", version: "1", service: "blog"},
+        attributes: {
+            source: {type: "string", required: true},
+            hour: {type: "number", required: true},
+            count: {type: "number", required: true},
+        },
+        indexes: {
+            bySource: {
+                pk: {field: "pk", composite: ["source"]},
+                sk: {field: "sk", composite: ["source"]},
+            },
+        },
+    }, {client, table});
+
+    return {Email, ArticleList, SubscriptionRequests}
 }
 
 function hash(value: string) {
@@ -120,6 +136,38 @@ export type SubscriptionActionResult =
     | { success: true }
     | { success: false; error: string };
 
+const hourMs = 60 * 60 * 1000;
+
+export async function allowSubscriptionRequest(address: string) {
+    const source = hash(address);
+    // Requests arriving together compete to write the count, so the losers count again.
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const outcome = await countSubscriptionRequest(source);
+        if (outcome !== "overtaken") return outcome === "allowed";
+    }
+    return false;
+}
+
+async function countSubscriptionRequest(source: string): Promise<"allowed" | "refused" | "overtaken"> {
+    const {SubscriptionRequests} = await getDb();
+    const hour = Math.floor(Date.now() / hourMs);
+    const {data} = await SubscriptionRequests.get({source}).go({consistent: true});
+    const count = data?.hour === hour ? data.count : 0;
+    if (count >= 10) return "refused";
+
+    try {
+        await SubscriptionRequests.put({source, hour, count: count + 1})
+            .where((fields, {eq, notExists}) => data
+                ? `${eq(fields.hour, data.hour)} AND ${eq(fields.count, data.count)}`
+                : notExists(fields.source))
+            .go({originalErr: true});
+        return "allowed";
+    } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) return "overtaken";
+        throw error;
+    }
+}
+
 export async function submitEmail(email: string): Promise<SendEmailResult> {
     const db = await getDb();
 
@@ -133,10 +181,22 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
         return {success: false, error: "Email already exists"};
     }
 
-    const createdNewRecord = !existingRecord;
-    const recordId = existingRecord
-        ? existingRecord.id
-        : (await db.Email.put({emailHash}).go()).data.id;
+    const recordId = existingRecord?.id ?? crypto.randomUUID();
+    const now = Date.now();
+    try {
+        if (existingRecord) {
+            const resendBefore = now - hourMs;
+            await db.Email.put({...existingRecord, lastResentAt: now})
+                .where(({id, email, lastResentAt}, {eq, notExists, lt}) =>
+                    `${eq(id, recordId)} AND ${notExists(email)} AND (${notExists(lastResentAt)} OR ${lt(lastResentAt, resendBefore)})`)
+                .go({originalErr: true});
+        } else {
+            await db.Email.create({emailHash, id: recordId}).go({originalErr: true});
+        }
+    } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) return {success: true};
+        throw error;
+    }
 
     const confirmationLink = createEmailConfirmationLink(email, recordId);
     const unsubscribeLink = await createUnsubscribeLink(email, recordId);
@@ -159,8 +219,19 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
         textBody: "Please confirm your email for blog updates. Best regards, Dominic"
     });
 
-    if (!emailResult.success && createdNewRecord) {
-        await db.Email.delete({emailHash}).go();
+    if (!emailResult.success) {
+        const undo = existingRecord
+            ? db.Email.put(existingRecord)
+                .where(({id, email, lastResentAt}, {eq, notExists}) =>
+                    `${eq(id, recordId)} AND ${notExists(email)} AND ${eq(lastResentAt, now)}`)
+                .go({originalErr: true})
+            : db.Email.delete({emailHash})
+                .where(({id, email, lastResentAt}, {eq, notExists}) =>
+                    `${eq(id, recordId)} AND ${notExists(email)} AND ${notExists(lastResentAt)}`)
+                .go({originalErr: true});
+        await undo.catch(error => {
+            if (!(error instanceof ConditionalCheckFailedException)) throw error;
+        });
     }
 
     return emailResult;

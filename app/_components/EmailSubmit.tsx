@@ -2,7 +2,7 @@
 import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
 import React, {useState, useRef, useEffect} from "react";
-import {submitEmail} from "@/server/subscriptions";
+import {subscribe} from "@/server/subscriptions";
 import {motion, AnimatePresence} from "motion/react";
 import {Send, CheckCircle, AlertCircle, Loader2} from "lucide-react";
 
@@ -44,7 +44,7 @@ export function EmailSubmit() {
         setError("");
 
         try {
-            const result = await submitEmail(email);
+            const result = await subscribe(email);
             if (result.success) {
                 setSubmitted(true);
             } else {
