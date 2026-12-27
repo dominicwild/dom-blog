@@ -16,7 +16,7 @@ export const metadata: Metadata = {
         siteName,
         title: `Articles | ${siteName}`,
         description: siteDescription,
-        images: [absoluteUrl(siteImage)],
+        images: [{url: absoluteUrl(siteImage), width: 1024, height: 1024, alt: siteName}],
     },
     twitter: {
         card: "summary_large_image",
