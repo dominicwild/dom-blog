@@ -125,8 +125,8 @@ async function Article({slug}: { slug: string }) {
                             <span>{dateFormatter.format(articleMetadata.date)}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Tag className="w-4 h-4"/>
-                            <div className="flex gap-2">
+                            <Tag className="w-4 h-4 shrink-0"/>
+                            <div className="flex flex-wrap gap-2">
                                 {articleMetadata.tags.map((tag, index) => (
                                     <Badge
                                         key={index}
@@ -140,8 +140,8 @@ async function Article({slug}: { slug: string }) {
                     </div>
                 </div>
             </div>
-            <div className={"w-full flex justify-center items-center flex-col"}>
-                <div className={"max-w-prose flex flex-col gap-y-6 text-xl mb-8"}>
+            <div className={"w-full flex justify-center items-center flex-col px-4 sm:px-8 md:px-12"}>
+                <div className={"w-full max-w-prose flex flex-col gap-y-6 text-xl mb-8 break-words"}>
                     <Markdown>
                         {articleMetadata.content}
                     </Markdown>
