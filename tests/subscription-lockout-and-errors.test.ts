@@ -46,6 +46,17 @@ describe("subscription lockout and serialisable Server Action errors", () => {
     assert.equal(mockAws.state.items.size, 1);
   });
 
+  it("does not count a resend that failed", async () => {
+    mockAws.reset();
+    const { submitEmail } = await import("@/server/dynamo");
+    await submitEmail("dave@example.com");
+    const [before] = [...mockAws.state.items.values()];
+
+    mockAws.state.sesShouldFail = true;
+    assert.equal((await submitEmail("dave@example.com")).success, false);
+    assert.deepEqual([...mockAws.state.items.values()], [before]);
+  });
+
   it("allows resending confirmation for an unconfirmed address and returns a plain error once confirmed", async () => {
     mockAws.reset();
 

@@ -139,12 +139,21 @@ export type SubscriptionActionResult =
 const hourMs = 60 * 60 * 1000;
 
 export async function allowSubscriptionRequest(address: string) {
-    const {SubscriptionRequests} = await getDb();
     const source = hash(address);
+    // Requests arriving together compete to write the count, so the losers count again.
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const outcome = await countSubscriptionRequest(source);
+        if (outcome !== "overtaken") return outcome === "allowed";
+    }
+    return false;
+}
+
+async function countSubscriptionRequest(source: string): Promise<"allowed" | "refused" | "overtaken"> {
+    const {SubscriptionRequests} = await getDb();
     const hour = Math.floor(Date.now() / hourMs);
     const {data} = await SubscriptionRequests.get({source}).go({consistent: true});
     const count = data?.hour === hour ? data.count : 0;
-    if (count >= 10) return false;
+    if (count >= 10) return "refused";
 
     try {
         await SubscriptionRequests.put({source, hour, count: count + 1})
@@ -152,9 +161,9 @@ export async function allowSubscriptionRequest(address: string) {
                 ? `${eq(fields.hour, data.hour)} AND ${eq(fields.count, data.count)}`
                 : notExists(fields.source))
             .go({originalErr: true});
-        return true;
+        return "allowed";
     } catch (error) {
-        if (error instanceof ConditionalCheckFailedException) return false;
+        if (error instanceof ConditionalCheckFailedException) return "overtaken";
         throw error;
     }
 }
@@ -173,9 +182,9 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
     }
 
     const recordId = existingRecord?.id ?? crypto.randomUUID();
+    const now = Date.now();
     try {
         if (existingRecord) {
-            const now = Date.now();
             const resendBefore = now - hourMs;
             await db.Email.put({...existingRecord, lastResentAt: now})
                 .where(({id, email, lastResentAt}, {eq, notExists, lt}) =>
@@ -210,14 +219,19 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
         textBody: "Please confirm your email for blog updates. Best regards, Dominic"
     });
 
-    if (!emailResult.success && !existingRecord) {
-        await db.Email.delete({emailHash})
-            .where(({id, email, lastResentAt}, {eq, notExists}) =>
-                `${eq(id, recordId)} AND ${notExists(email)} AND ${notExists(lastResentAt)}`)
-            .go({originalErr: true})
-            .catch(error => {
-                if (!(error instanceof ConditionalCheckFailedException)) throw error;
-            });
+    if (!emailResult.success) {
+        const undo = existingRecord
+            ? db.Email.put(existingRecord)
+                .where(({id, email, lastResentAt}, {eq, notExists}) =>
+                    `${eq(id, recordId)} AND ${notExists(email)} AND ${eq(lastResentAt, now)}`)
+                .go({originalErr: true})
+            : db.Email.delete({emailHash})
+                .where(({id, email, lastResentAt}, {eq, notExists}) =>
+                    `${eq(id, recordId)} AND ${notExists(email)} AND ${notExists(lastResentAt)}`)
+                .go({originalErr: true});
+        await undo.catch(error => {
+            if (!(error instanceof ConditionalCheckFailedException)) throw error;
+        });
     }
 
     return emailResult;
