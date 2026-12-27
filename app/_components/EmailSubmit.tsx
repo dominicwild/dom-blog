@@ -153,7 +153,7 @@ export function EmailSubmit() {
                                             className="flex items-center"
                                         >
                                             <CheckCircle className="mr-1 h-4 w-4"/>
-                                            <span>Done</span>
+                                            <span>Sent</span>
                                         </motion.div>
                                     ) : (
                                         <motion.div
@@ -210,7 +210,7 @@ export function EmailSubmit() {
                                     transition={{duration: 0.2}}
                                 >
                                     <CheckCircle className="mr-1 h-4 w-4"/>
-                                    <span>If you’re new, check your inbox to confirm.</span>
+                                    <span>Thank you! Confirmation email sent.</span>
                                 </motion.div>
                             )}
                         </AnimatePresence>

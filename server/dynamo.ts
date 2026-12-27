@@ -159,8 +159,6 @@ export async function allowSubscriptionRequest(address: string) {
     }
 }
 
-export const alreadySubscribed = "Email already exists";
-
 export async function submitEmail(email: string): Promise<SendEmailResult> {
     const db = await getDb();
 
@@ -171,7 +169,7 @@ export async function submitEmail(email: string): Promise<SendEmailResult> {
 
     const existingRecord = emailExists.data[0];
     if (existingRecord?.email) {
-        return {success: false, error: alreadySubscribed};
+        return {success: false, error: "Email already exists"};
     }
 
     const recordId = existingRecord?.id ?? crypto.randomUUID();

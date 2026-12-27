@@ -3,6 +3,7 @@
 import {headers} from "next/headers";
 import * as subscriptions from "@/server/dynamo";
 
+// Every export here can be called by anyone on the internet, so only the three form actions belong in this file.
 export async function confirmEmailSubscription(id: string, email: string) {
     return subscriptions.confirmEmailSubscription(id, email);
 }
@@ -18,11 +19,9 @@ export async function subscribe(email: string): Promise<subscriptions.Subscripti
 
     const address = (await headers()).get("x-forwarded-for")?.split(",")[0].trim();
     if (!address) throw new Error("Missing subscription request address");
-    if (!await subscriptions.allowSubscriptionRequest(address)) return {success: true};
-
-    const result = await subscriptions.submitEmail(email.toLowerCase());
-    if (!result.success && result.error !== subscriptions.alreadySubscribed) {
-        return {success: false, error: "Could not send the confirmation email. Please try again."};
+    if (!await subscriptions.allowSubscriptionRequest(address)) {
+        return {success: false, error: "Too many requests. Try again in an hour."};
     }
-    return {success: true};
+
+    return subscriptions.submitEmail(email);
 }
